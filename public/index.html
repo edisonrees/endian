@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>endian</title>
+  <style>
+    :root {
+      --bg0: #0a0c10;
+      --bg1: #12161f;
+      --ink: #e8edf7;
+      --muted: #8b95a8;
+      --accent: #3dffa8;
+      --warn: #ff6b4a;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #1a2740 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #13281f 0%, transparent 50%),
+        linear-gradient(165deg, var(--bg0), var(--bg1));
+      color: var(--ink);
+      font-family: "IBM Plex Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 18vh 1.5rem 4rem;
+    }
+    h1 {
+      font-size: clamp(2.5rem, 8vw, 4.5rem);
+      letter-spacing: -0.06em;
+      margin: 0 0 0.4rem;
+      font-weight: 600;
+      background: linear-gradient(120deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    p { color: var(--muted); line-height: 1.55; max-width: 36ch; }
+    #status {
+      margin-top: 2rem;
+      padding: 0.85rem 1rem;
+      border-left: 3px solid var(--accent);
+      background: rgba(61, 255, 168, 0.06);
+      font-size: 0.85rem;
+    }
+    #status.err { border-color: var(--warn); background: rgba(255, 107, 74, 0.08); }
+    code { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>endian</h1>
+    <p>probe active. your connection dossier is being written to the server console.</p>
+    <div id="status">collecting…</div>
+  </main>
+  <script>
+    window.__ENDIAN_VISIT__ = "__VISIT_ID__";
+  </script>
+  <script src="/probe.js" defer></script>
+</body>
+</html>
