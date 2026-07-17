@@ -4,58 +4,86 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>endian</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg0: #0a0c10;
-      --bg1: #12161f;
-      --ink: #e8edf7;
+      --bg0: #07090e;
+      --bg1: #10151f;
+      --ink: #eef2fa;
       --muted: #8b95a8;
       --accent: #3dffa8;
       --warn: #ff6b4a;
+      --line: rgba(255,255,255,0.08);
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       min-height: 100%;
       background:
-        radial-gradient(1200px 600px at 10% -10%, #1a2740 0%, transparent 55%),
-        radial-gradient(900px 500px at 100% 0%, #13281f 0%, transparent 50%),
+        radial-gradient(1000px 520px at 8% -8%, #1c2a45 0%, transparent 55%),
+        radial-gradient(800px 420px at 100% 0%, #123028 0%, transparent 48%),
         linear-gradient(165deg, var(--bg0), var(--bg1));
       color: var(--ink);
-      font-family: "IBM Plex Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+      font-family: "IBM Plex Mono", Consolas, monospace;
     }
     main {
-      max-width: 42rem;
+      max-width: 40rem;
       margin: 0 auto;
-      padding: 18vh 1.5rem 4rem;
+      padding: 16vh 1.5rem 4rem;
     }
     h1 {
-      font-size: clamp(2.5rem, 8vw, 4.5rem);
-      letter-spacing: -0.06em;
-      margin: 0 0 0.4rem;
-      font-weight: 600;
-      background: linear-gradient(120deg, #fff 30%, var(--accent));
+      font-family: Syne, sans-serif;
+      font-size: clamp(2.8rem, 9vw, 4.8rem);
+      letter-spacing: -0.05em;
+      margin: 0 0 0.5rem;
+      font-weight: 700;
+      background: linear-gradient(120deg, #fff 28%, var(--accent));
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
     }
-    p { color: var(--muted); line-height: 1.55; max-width: 36ch; }
+    p { color: var(--muted); line-height: 1.55; max-width: 38ch; margin: 0 0 1rem; }
+    a { color: var(--accent); }
     #status {
-      margin-top: 2rem;
-      padding: 0.85rem 1rem;
+      margin-top: 1.75rem;
+      padding: 0.9rem 1rem;
       border-left: 3px solid var(--accent);
       background: rgba(61, 255, 168, 0.06);
       font-size: 0.85rem;
+      line-height: 1.45;
     }
     #status.err { border-color: var(--warn); background: rgba(255, 107, 74, 0.08); }
-    code { color: var(--accent); }
+    .nav {
+      margin-top: 2rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      font-size: 0.85rem;
+    }
+    .hint {
+      margin-top: 1.25rem;
+      padding: 1rem;
+      border: 1px solid var(--line);
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
   <main>
     <h1>endian</h1>
-    <p>probe active. your connection dossier is being written to the server console.</p>
+    <p>probe active. allow location when prompted — that is device GPS, not your VPN exit.</p>
     <div id="status">collecting…</div>
+    <div class="hint">
+      IP geo = network exit (proxy/CGNAT). Device pin = browser geolocation (±meters).
+      Reverse-ping mesh fills in when GPS is denied.
+    </div>
+    <div class="nav">
+      <a href="/results">/results</a>
+    </div>
   </main>
   <script>
     window.__ENDIAN_VISIT__ = "__VISIT_ID__";

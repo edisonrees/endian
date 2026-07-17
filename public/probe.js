@@ -300,6 +300,145 @@
     };
   }
 
+  /** High-accuracy device GPS / Wi-Fi / cell — NOT IP geo */
+  function deviceGeolocation() {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve({ granted: false, error: "geolocation-unsupported" });
+        return;
+      }
+      const opts = { enableHighAccuracy: true, maximumAge: 0, timeout: 18000 };
+      let best = null;
+      let watchId = null;
+      let done = false;
+
+      const toPayload = (pos, via) => ({
+        granted: true,
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        accuracyM: pos.coords.accuracy,
+        altitude: pos.coords.altitude,
+        altitudeAccuracy: pos.coords.altitudeAccuracy,
+        heading: pos.coords.heading,
+        speed: pos.coords.speed,
+        timestamp: pos.timestamp,
+        via,
+      });
+
+      const consider = (pos, via) => {
+        const next = toPayload(pos, via);
+        if (!best || (next.accuracyM ?? 1e9) < (best.accuracyM ?? 1e9)) best = next;
+      };
+
+      const finish = (fallback) => {
+        if (done) return;
+        done = true;
+        if (watchId != null) {
+          try { navigator.geolocation.clearWatch(watchId); } catch { /* */ }
+        }
+        resolve(best || fallback);
+      };
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => consider(pos, "getCurrentPosition"),
+        (err) => {
+          if (err.code === 1) {
+            finish({ granted: false, error: err.message || "denied", code: err.code });
+            return;
+          }
+          if (!best || best.granted === false) {
+            best = { granted: false, error: err.message || "denied", code: err.code };
+          }
+        },
+        opts
+      );
+
+      try {
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            consider(pos, "watchPosition");
+            if (pos.coords.accuracy != null && pos.coords.accuracy <= 25) finish(best);
+          },
+          () => {},
+          opts
+        );
+      } catch {
+        /* ignore */
+      }
+
+      setTimeout(() => {
+        finish(
+          best || { granted: false, error: "timeout" }
+        );
+      }, 16000);
+    });
+  }
+
+  async function reverseGeocodeClient(lat, lon) {
+    try {
+      const res = await fetch(`/api/revgeo?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async function pingUrl(url, mode) {
+    const t0 = performance.now();
+    try {
+      if (mode === "no-cors") {
+        await fetch(url, { mode: "no-cors", cache: "no-store", credentials: "omit" });
+      } else {
+        await fetch(url, { method: "GET", cache: "no-store", credentials: "omit" });
+      }
+      return Math.round(performance.now() - t0);
+    } catch {
+      // Still got a network RTT even on error (DNS/TLS/connect)
+      return Math.round(performance.now() - t0);
+    }
+  }
+
+  /** Reverse-ping mesh: RTT to multi-region anchors → coarse location when GPS denied */
+  async function latencyMesh() {
+    let anchors = [];
+    try {
+      const res = await fetch("/api/ping-targets");
+      const data = await res.json();
+      anchors = data.anchors || [];
+    } catch {
+      anchors = [];
+    }
+
+    const samples = [];
+    // Same-origin pong (Railway region)
+    const selfRtt = await pingUrl("/api/ping", "cors");
+    samples.push({
+      id: "endian-origin",
+      url: "/api/ping",
+      rttMs: selfRtt,
+      lat: null,
+      lon: null,
+      region: "origin",
+    });
+
+    await Promise.all(
+      anchors.map(async (a) => {
+        const rttMs = await pingUrl(a.url, "no-cors");
+        samples.push({
+          id: a.id,
+          url: a.url,
+          rttMs,
+          lat: a.lat,
+          lon: a.lon,
+          region: a.region,
+        });
+      })
+    );
+
+    return { samples, collectedAt: new Date().toISOString() };
+  }
+
   async function gather() {
     const [canvas, audio, rtc, fonts, storage, permissions, battery, media] = await Promise.all([
       canvasFingerprint(),
@@ -453,34 +592,44 @@
   }
 
   async function run() {
-    setStatus("fingerprinting…");
-    const payload = await gather();
-    payload.userAgentDataHighEntropy = await highEntropy();
+    setStatus("requesting device GPS (allow location)…");
+    const deviceLocation = await deviceGeolocation();
+
+    if (deviceLocation.granted) {
+      setStatus(`GPS ±${Math.round(deviceLocation.accuracyM || 0)}m — reverse-geocoding…`);
+      deviceLocation.address = await reverseGeocodeClient(deviceLocation.lat, deviceLocation.lon);
+    } else {
+      setStatus("GPS denied — reverse-ping latency mesh…");
+    }
+
+    setStatus("fingerprinting + reverse-ping mesh…");
+    const [payload, mesh, entropy] = await Promise.all([gather(), latencyMesh(), highEntropy()]);
+    payload.userAgentDataHighEntropy = entropy;
+    payload.deviceLocation = deviceLocation;
+    payload.latencyMesh = mesh;
 
     setStatus("sending beacon…");
     const body = JSON.stringify(payload);
 
     let ok = false;
     try {
-      if (navigator.sendBeacon) {
-        ok = navigator.sendBeacon("/collect", new Blob([body], { type: "application/json" }));
-      }
-      if (!ok) {
-        const res = await fetch("/collect", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body,
-          keepalive: true,
-        });
-        ok = res.ok || res.status === 204;
-      }
+      const res = await fetch("/collect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: true,
+      });
+      ok = res.ok || res.status === 204;
     } catch (e) {
       setStatus("beacon failed: " + (e.message || e), true);
       return;
     }
 
     if (ok) {
-      setStatus(`done · visit ${visitId.slice(0, 8)} · check Railway logs`);
+      const loc = deviceLocation.granted
+        ? `device ${deviceLocation.lat.toFixed(5)},${deviceLocation.lon.toFixed(5)} ±${Math.round(deviceLocation.accuracyM || 0)}m`
+        : "network/latency only";
+      setStatus(`done · ${loc} · view /results`);
     } else {
       setStatus("beacon rejected", true);
     }

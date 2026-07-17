@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>endian · results</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg0: #07090e;
+      --bg1: #0e131c;
+      --ink: #eef2fa;
+      --muted: #8b95a8;
+      --accent: #3dffa8;
+      --warn: #ff6b4a;
+      --net: #6ea8ff;
+      --mesh: #ffc857;
+      --panel: rgba(16, 22, 32, 0.82);
+      --line: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      color: var(--ink);
+      font-family: "IBM Plex Mono", Consolas, monospace;
+      background: linear-gradient(160deg, var(--bg0), var(--bg1));
+    }
+    body {
+      display: grid;
+      grid-template-columns: minmax(300px, 420px) 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; grid-template-rows: auto 55vh; }
+    }
+    aside {
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      max-height: 100vh;
+    }
+    header {
+      padding: 1.25rem 1.35rem 1rem;
+      border-bottom: 1px solid var(--line);
+    }
+    header h1 {
+      font-family: Syne, sans-serif;
+      font-size: 1.65rem;
+      margin: 0;
+      letter-spacing: -0.04em;
+    }
+    header p {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    header a { color: var(--accent); text-decoration: none; }
+    .meta {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .meta strong { color: var(--accent); font-weight: 500; }
+    #list {
+      overflow: auto;
+      flex: 1;
+      padding: 0.5rem;
+    }
+    .card {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      padding: 0.85rem 0.9rem;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .card:hover { background: rgba(255,255,255,0.03); }
+    .card.active {
+      background: rgba(61, 255, 168, 0.07);
+      border-color: rgba(61, 255, 168, 0.25);
+    }
+    .card .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+    }
+    .card .ip { color: var(--accent); font-size: 0.9rem; }
+    .card .when { color: var(--muted); font-size: 0.7rem; }
+    .card .loc { font-size: 0.75rem; color: var(--muted); line-height: 1.4; }
+    .pill {
+      display: inline-block;
+      font-size: 0.65rem;
+      padding: 0.12rem 0.4rem;
+      border-radius: 4px;
+      margin-right: 0.3rem;
+      margin-top: 0.35rem;
+    }
+    .pill.device { background: rgba(61,255,168,0.15); color: var(--accent); }
+    .pill.network { background: rgba(110,168,255,0.15); color: var(--net); }
+    .pill.mesh { background: rgba(255,200,87,0.15); color: var(--mesh); }
+    .pill.denied { background: rgba(255,107,74,0.12); color: var(--warn); }
+    #map { min-height: 320px; height: 100%; background: #0a0e16; }
+    .legend {
+      position: absolute;
+      z-index: 500;
+      right: 12px;
+      top: 12px;
+      background: rgba(10,14,22,0.88);
+      border: 1px solid var(--line);
+      padding: 0.65rem 0.8rem;
+      font-size: 0.72rem;
+      line-height: 1.55;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+    .legend span::before {
+      content: "";
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 0.4rem;
+    }
+    .legend .d::before { background: var(--accent); }
+    .legend .n::before { background: var(--net); }
+    .legend .m::before { background: var(--mesh); }
+    #detail {
+      position: absolute;
+      z-index: 500;
+      left: 12px;
+      bottom: 12px;
+      right: 12px;
+      max-width: 520px;
+      background: rgba(10,14,22,0.92);
+      border: 1px solid var(--line);
+      padding: 0.9rem 1rem;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      display: none;
+    }
+    #detail h2 {
+      font-family: Syne, sans-serif;
+      font-size: 1rem;
+      margin: 0 0 0.4rem;
+    }
+    #detail .row { color: var(--muted); }
+    #detail .row b { color: var(--ink); font-weight: 500; }
+    #map-wrap { position: relative; min-height: 320px; }
+    .empty {
+      padding: 2rem 1rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <header>
+      <h1>results</h1>
+      <p>Device GPS vs network exit vs latency mesh. <a href="/">run probe</a></p>
+      <div class="meta"><span>visitors <strong id="count">0</strong></span><span id="clock"></span></div>
+    </header>
+    <div id="list"><div class="empty">loading…</div></div>
+  </aside>
+  <div id="map-wrap">
+    <div id="map"></div>
+    <div class="legend">
+      <div><span class="d"></span>device GPS</div>
+      <div><span class="n"></span>network exit (IP)</div>
+      <div><span class="m"></span>latency mesh</div>
+    </div>
+    <div id="detail"></div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/results.js"></script>
+</body>
+</html>

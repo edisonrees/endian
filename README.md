@@ -46,9 +46,23 @@ No API keys required. Geo lookups are best-effort and rate-limited by the free p
 
 | Path | Purpose |
 |------|---------|
-| `GET /` | Serve probe page + log server dossier |
-| `POST /collect` | Client fingerprint beacon |
+| `GET /` | Probe page + log server dossier (requests device GPS) |
+| `GET /results` | Visitor map + list (device vs network vs latency mesh) |
+| `GET /api/visitors` | Visitor summaries JSON |
+| `GET /api/visitors/:id` | Full dossier |
+| `GET /api/revgeo?lat=&lon=` | Reverse-geocode proxy (Nominatim + BigDataCloud) |
+| `GET /api/ping-targets` | Latency-mesh anchors |
+| `GET /api/ping` | Same-origin RTT pong |
+| `POST /collect` | Client fingerprint + location beacon |
 | `GET /health` | Liveness |
+
+## Location model
+
+| Layer | What it is | Accuracy |
+|-------|------------|----------|
+| **Device GPS** | `navigator.geolocation` high-accuracy + reverse-geocode | meters (needs Allow) |
+| **Network exit** | IP geo + reverse DNS + CF colo | city / ISP edge — VPN fools this |
+| **Latency mesh** | reverse-ping RTT to multi-region anchors | tens–hundreds of km |
 
 ## Stack
 
